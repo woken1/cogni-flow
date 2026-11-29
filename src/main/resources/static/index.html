@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CogniFlow — Умный планировщик с защитой от выгорания</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>CogniFlow</h1>
+                <p class="subtitle">Адаптивный планировщик задач с контролем когнитивной нагрузки</p>
+            </div>
+            <div class="btn-group">
+                <button onclick="loadDemo()" class="btn-primary">Загрузить демо-сессию</button>
+                <button onclick="triggerEmergency()" class="btn-danger">Я заболел / Потерял 2 дня</button>
+                <button onclick="resetEmergency()" class="btn-secondary">Сбросить</button>
+            </div>
+        </header>
+
+        <div class="grid-layout">
+            <div class="sidebar">
+                <div class="card">
+                    <h2>Ваш текущий ресурс (Энергия)</h2>
+                    <div class="energy-row" id="energy-buttons">
+                        <button onclick="setEnergy(1)" class="energy-btn" data-level="1">1</button>
+                        <button onclick="setEnergy(2)" class="energy-btn" data-level="2">2</button>
+                        <button onclick="setEnergy(3)" class="energy-btn" data-level="3">3</button>
+                        <button onclick="setEnergy(4)" class="energy-btn active" data-level="4">4</button>
+                        <button onclick="setEnergy(5)" class="energy-btn" data-level="5">5</button>
+                    </div>
+                    <p class="hint" id="energy-desc">Уровень 4/5: доступно до 4 часов фокуса в день с перерывами.</p>
+                </div>
+
+                <div class="card timer-box">
+                    <h2>Таймер глубокого фокуса</h2>
+                    <div id="timer-display" class="timer-display">25:00</div>
+                    <p id="timer-task" class="hint">Выберите слот справа для старта</p>
+                    <div class="btn-group" style="justify-content: center; margin-top: 14px;">
+                        <button onclick="toggleTimer()" id="timer-btn" class="btn-cyan">Старт</button>
+                        <button onclick="resetTimer()" class="btn-secondary">Сброс</button>
+                    </div>
+                </div>
+
+                <form onsubmit="addTask(event)" class="card">
+                    <h2>Новая задача</h2>
+                    <div class="form-group">
+                        <label>Название задачи</label>
+                        <input type="text" id="t-title" required placeholder="Например: Лаба по Java">
+                    </div>
+                    <div class="form-row form-group">
+                        <div>
+                            <label>Всего минут</label>
+                            <input type="number" id="t-minutes" value="90" min="15" step="15" required>
+                        </div>
+                        <div>
+                            <label>Сложность (1-5)</label>
+                            <input type="number" id="t-load" value="4" min="1" max="5" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Дедлайн</label>
+                        <input type="date" id="t-deadline" required>
+                    </div>
+                    <button type="submit" class="btn-success">Добавить в умное расписание</button>
+                </form>
+            </div>
+
+            <div>
+                <div class="schedule-header">
+                    <h2>Адаптивное расписание по дням</h2>
+                    <span id="slots-count" class="hint">0 фокус-сессий</span>
+                </div>
+                <div id="schedule-container">
+                    <div class="empty-box">
+                        Пока пусто. Нажмите «Загрузить демо-сессию» сверху или добавьте свою задачу слева.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
