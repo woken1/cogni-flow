@@ -2,11 +2,13 @@ package ru.woken1.cogniflow.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import ru.woken1.cogniflow.model.StudySlot;
+import ru.woken1.cogniflow.model.BotSettings;
+import ru.woken1.cogniflow.model.SubjectFolder;
 import ru.woken1.cogniflow.model.Task;
-import ru.woken1.cogniflow.repository.StudySlotRepository;
+import ru.woken1.cogniflow.repository.SubjectFolderRepository;
 import ru.woken1.cogniflow.repository.TaskRepository;
-import ru.woken1.cogniflow.service.BurnoutSafeSchedulerService;
+import ru.woken1.cogniflow.service.TaskPlannerService;
+import ru.woken1.cogniflow.service.TelegramNotificationService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -18,62 +20,87 @@ import java.util.Map;
 public class PlannerController {
 
     private final TaskRepository taskRepository;
-    private final StudySlotRepository slotRepository;
-    private final BurnoutSafeSchedulerService schedulerService;
+    private final SubjectFolderRepository folderRepository;
+    private final TaskPlannerService plannerService;
+    private final TelegramNotificationService telegramService;
+
+    @GetMapping("/folders")
+    public List<SubjectFolder> getFolders() {
+        return folderRepository.findAll();
+    }
+
+    @PostMapping("/folders")
+    public SubjectFolder createFolder(@RequestBody SubjectFolder folder) {
+        if (folder.getColor() == null || folder.getColor().isBlank()) {
+            folder.setColor("#4f46e5");
+        }
+        return folderRepository.save(folder);
+    }
+
+    @DeleteMapping("/folders/{id}")
+    public void deleteFolder(@PathVariable Long id) {
+        folderRepository.deleteById(id);
+    }
 
     @GetMapping("/tasks")
-    public List<Task> getTasks() {
-        return taskRepository.findAll();
+    public List<Task> getTasks(@RequestParam(required = false) Long folderId) {
+        if (folderId != null) {
+            return taskRepository.findByFolderIdOrderByScheduledDateAsc(folderId);
+        }
+        return taskRepository.findAllByOrderByScheduledDateAscReminderTimeAsc();
     }
 
     @PostMapping("/tasks")
-    public Task createTask(@RequestBody Task task) {
-        if (task.getDeadline() == null) {
-            task.setDeadline(LocalDate.now().plusDays(5));
-        }
-        Task saved = taskRepository.save(task);
-        schedulerService.rebuildSchedule();
-        return saved;
+    public Task createTask(@RequestBody Task task, @RequestParam(required = false) Long folderId) {
+        return plannerService.createTask(task, folderId);
     }
 
-    @GetMapping("/schedule")
-    public List<StudySlot> getSchedule() {
-        return slotRepository.findAllByOrderByDateAscStartTimeAsc();
+    @PatchMapping("/tasks/{id}/toggle")
+    public Task toggleTask(@PathVariable Long id) {
+        return plannerService.toggleComplete(id);
     }
 
-    @PostMapping("/emergency/lost-days")
-    public List<StudySlot> lostDays(@RequestParam(defaultValue = "2") int days) {
-        schedulerService.reportLostDays(days);
-        return slotRepository.findAllByOrderByDateAscStartTimeAsc();
+    @DeleteMapping("/tasks/{id}")
+    public void deleteTask(@PathVariable Long id) {
+        taskRepository.deleteById(id);
     }
 
-    @PostMapping("/energy")
-    public Map<String, Object> updateEnergy(@RequestParam int level) {
-        schedulerService.setEnergyLevel(level);
-        return Map.of(
-                "energyLevel", schedulerService.getEnergyLevel(),
-                "schedule", slotRepository.findAllByOrderByDateAscStartTimeAsc()
-        );
+    @PostMapping("/tasks/postpone-today")
+    public void postponeToday() {
+        plannerService.rescheduleOverdueToTomorrow();
     }
 
-    @PostMapping("/emergency/reset")
-    public List<StudySlot> reset() {
-        schedulerService.resetEmergency();
-        return slotRepository.findAllByOrderByDateAscStartTimeAsc();
+    @GetMapping("/stats")
+    public Map<String, Object> getStats(@RequestParam(required = false) String date) {
+        LocalDate target = (date != null && !date.isBlank()) ? LocalDate.parse(date) : LocalDate.now();
+        return plannerService.getDailyLoadStats(target);
+    }
+
+    @GetMapping("/telegram")
+    public BotSettings getTelegramSettings() {
+        return telegramService.getSettings();
+    }
+
+    @PostMapping("/telegram")
+    public BotSettings saveTelegramSettings(@RequestBody BotSettings settings) {
+        return telegramService.saveSettings(settings);
+    }
+
+    @PostMapping("/telegram/test")
+    public Map<String, Object> testTelegram() {
+        String result = telegramService.sendMessageWithDetails("CogniFlow: Тестовое уведомление успешно подключено!");
+        return Map.of("success", "OK".equals(result), "message", result);
     }
 
     @PostMapping("/demo")
-    public List<StudySlot> loadDemoData() {
-        slotRepository.deleteAll();
-        taskRepository.deleteAll();
-
-        taskRepository.saveAll(List.of(
-                Task.builder().title("Курсовая по Java: архитектура и код").totalMinutes(180).cognitiveLoad(5).deadline(LocalDate.now().plusDays(4)).build(),
-                Task.builder().title("Лабораторная по базам данных (SQL)").totalMinutes(90).cognitiveLoad(4).deadline(LocalDate.now().plusDays(2)).build(),
-                Task.builder().title("Подготовка презентации к защите").totalMinutes(60).cognitiveLoad(2).deadline(LocalDate.now().plusDays(5)).build(),
-                Task.builder().title("Конспект лекции по алгоритмам").totalMinutes(75).cognitiveLoad(3).deadline(LocalDate.now().plusDays(3)).build()
-        ));
-
-        return schedulerService.rebuildSchedule();
+    public void loadDemo() {
+        plannerService.initDemoWorkspace();
+    }
+        @PatchMapping("/tasks/{id}/move-today")
+    public Task moveTaskToToday(@PathVariable Long id) {
+        Task task = taskRepository.findById(id).orElseThrow();
+        task.setScheduledDate(LocalDate.now());
+        task.setReminderSent(false);
+        return taskRepository.save(task);
     }
 }

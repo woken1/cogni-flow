@@ -1,87 +1,185 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CogniFlow — Умный планировщик с защитой от выгорания</title>
-    <link rel="stylesheet" href="/style.css">
+    <title>CogniFlow — Планировщик учебы и баланса</title>
+    <link rel="stylesheet" href="/theme.css">
+    <link rel="stylesheet" href="/components.css">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <div>
-                <h1>CogniFlow</h1>
-                <p class="subtitle">Адаптивный планировщик задач с контролем когнитивной нагрузки</p>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-dot"></div>
+                <span>CogniFlow</span>
             </div>
-            <div class="btn-group">
-                <button onclick="loadDemo()" class="btn-primary">Загрузить демо-сессию</button>
-                <button onclick="triggerEmergency()" class="btn-danger">Я заболел / Потерял 2 дня</button>
-                <button onclick="resetEmergency()" class="btn-secondary">Сбросить</button>
-            </div>
-        </header>
 
-        <div class="grid-layout">
-            <div class="sidebar">
-                <div class="card">
-                    <h2>Ваш текущий ресурс (Энергия)</h2>
-                    <div class="energy-row" id="energy-buttons">
-                        <button onclick="setEnergy(1)" class="energy-btn" data-level="1">1</button>
-                        <button onclick="setEnergy(2)" class="energy-btn" data-level="2">2</button>
-                        <button onclick="setEnergy(3)" class="energy-btn" data-level="3">3</button>
-                        <button onclick="setEnergy(4)" class="energy-btn active" data-level="4">4</button>
-                        <button onclick="setEnergy(5)" class="energy-btn" data-level="5">5</button>
+            <nav class="nav-menu">
+                <button class="nav-item active" data-tab="today" onclick="switchTab('today')">
+                    Сегодня и фокус
+                </button>
+                <button class="nav-item" data-tab="upcoming" onclick="switchTab('upcoming')">
+                    План на будущее
+                </button>
+                <button class="nav-item" data-tab="folders" onclick="switchTab('folders')">
+                    Предметы и папки
+                </button>
+                <button class="nav-item" data-tab="telegram" onclick="switchTab('telegram')">
+                    Telegram-бот
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="btn-outline full-width" onclick="toggleTheme()" id="theme-btn">
+                    Ночная тема
+                </button>
+                <button class="btn-ghost full-width" onclick="loadDemoWorkspace()">
+                    Заполнить демо-данные
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <section id="tab-today" class="tab-view active">
+                <header class="view-header">
+                    <div>
+                        <h1>Задачи на сегодня</h1>
+                        <p class="muted" id="today-date-label"></p>
                     </div>
-                    <p class="hint" id="energy-desc">Уровень 4/5: доступно до 4 часов фокуса в день с перерывами.</p>
+                    <div class="header-actions">
+                        <button class="btn-outline" onclick="postponeToday()">Я устал: перенести на завтра</button>
+                        <button class="btn-primary" onclick="openTaskModal()">+ Новая задача</button>
+                    </div>
+                </header>
+
+                <div class="stats-bar card">
+                    <div class="stats-info">
+                        <span class="label">Когнитивная нагрузка дня</span>
+                        <strong id="load-status">Оптимальная нагрузка</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="load-bar" style="width: 40%;"></div>
+                    </div>
+                    <span class="muted" id="load-numbers">0 / 16 ед. (0 мин)</span>
                 </div>
 
-                <div class="card timer-box">
-                    <h2>Таймер глубокого фокуса</h2>
-                    <div id="timer-display" class="timer-display">25:00</div>
-                    <p id="timer-task" class="hint">Выберите слот справа для старта</p>
-                    <div class="btn-group" style="justify-content: center; margin-top: 14px;">
-                        <button onclick="toggleTimer()" id="timer-btn" class="btn-cyan">Старт</button>
-                        <button onclick="resetTimer()" class="btn-secondary">Сброс</button>
+                <div class="two-col">
+                    <div id="today-tasks-list" class="task-list"></div>
+
+                    <div class="card timer-card">
+                        <span class="label">Таймер глубокой работы</span>
+                        <div class="timer-clock" id="timer-display">25:00</div>
+                        <p class="muted" id="timer-active-task">Выберите задачу из списка слева</p>
+                        <div class="timer-controls">
+                            <button class="btn-primary" id="timer-toggle-btn" onclick="toggleTimer()">Старт</button>
+                            <button class="btn-outline" onclick="resetTimer()">Сброс</button>
+                        </div>
                     </div>
                 </div>
+            </section>
 
-                <form onsubmit="addTask(event)" class="card">
-                    <h2>Новая задача</h2>
-                    <div class="form-group">
-                        <label>Название задачи</label>
-                        <input type="text" id="t-title" required placeholder="Например: Лаба по Java">
+            <section id="tab-upcoming" class="tab-view">
+                <header class="view-header">
+                    <div>
+                        <h1>План на будущие дни</h1>
+                        <p class="muted">Распределение учебной нагрузки по датам</p>
                     </div>
-                    <div class="form-row form-group">
-                        <div>
-                            <label>Всего минут</label>
-                            <input type="number" id="t-minutes" value="90" min="15" step="15" required>
-                        </div>
-                        <div>
-                            <label>Сложность (1-5)</label>
-                            <input type="number" id="t-load" value="4" min="1" max="5" required>
-                        </div>
+                    <button class="btn-primary" onclick="openTaskModal()">+ Запланировать задачу</button>
+                </header>
+                <div id="upcoming-tasks-list" class="grouped-list"></div>
+            </section>
+
+            <section id="tab-folders" class="tab-view">
+                <header class="view-header">
+                    <div>
+                        <h1>Предметы и папки</h1>
+                        <p class="muted">Группировка задач по учебным дисциплинам</p>
                     </div>
-                    <div class="form-group">
-                        <label>Дедлайн</label>
-                        <input type="date" id="t-deadline" required>
-                    </div>
-                    <button type="submit" class="btn-success">Добавить в умное расписание</button>
+                </header>
+
+                <form class="card inline-form" onsubmit="createFolder(event)">
+                    <input type="text" id="folder-name" placeholder="Название предмета (например: Физика)" required>
+                    <input type="color" id="folder-color" value="#4f46e5" title="Цвет папки">
+                    <button type="submit" class="btn-primary">Создать папку</button>
                 </form>
-            </div>
 
-            <div>
-                <div class="schedule-header">
-                    <h2>Адаптивное расписание по дням</h2>
-                    <span id="slots-count" class="hint">0 фокус-сессий</span>
-                </div>
-                <div id="schedule-container">
-                    <div class="empty-box">
-                        Пока пусто. Нажмите «Загрузить демо-сессию» сверху или добавьте свою задачу слева.
+                <div id="folders-grid" class="folders-grid"></div>
+            </section>
+
+            <section id="tab-telegram" class="tab-view">
+                <header class="view-header">
+                    <div>
+                        <h1>Уведомления в Telegram</h1>
+                        <p class="muted">Фоновый сервис Spring Boot отправляет напоминания точно в заданное время</p>
                     </div>
-                </div>
-            </div>
-        </div>
+                </header>
+
+                <form class="card form-stack" onsubmit="saveTelegram(event)">
+                    <div class="field">
+                        <label>Bot Token (от @BotFather)</label>
+                        <input type="password" id="tg-token" placeholder="7123456789:AAH..." required>
+                    </div>
+                    <div class="field">
+                        <label>Ваш Chat ID (от @userinfobot)</label>
+                        <input type="text" id="tg-chat" placeholder="123456789" required>
+                    </div>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="tg-enabled">
+                        <span>Включить автоматическую отправку напоминаний</span>
+                    </label>
+                    <div class="header-actions">
+                        <button type="submit" class="btn-primary">Сохранить настройки</button>
+                        <button type="button" class="btn-outline" onclick="sendTestTelegram()">Отправить тестовое сообщение</button>
+                    </div>
+                    <p class="muted" id="tg-status-msg"></p>
+                </form>
+            </section>
+        </main>
     </div>
 
-    <script src="/app.js"></script>
+    <div id="task-modal" class="modal-backdrop hidden">
+        <form class="card modal-box form-stack" onsubmit="submitNewTask(event)">
+            <h2>Новая учебная задача</h2>
+            <div class="field">
+                <label>Что нужно сделать?</label>
+                <input type="text" id="m-title" placeholder="Например: Сделать 3-ю лабораторную" required>
+            </div>
+            <div class="field">
+                <label>Заметки (необязательно)</label>
+                <input type="text" id="m-desc" placeholder="Краткое описание или ссылка">
+            </div>
+            <div class="two-col-equal">
+                <div class="field">
+                    <label>Предмет (папка)</label>
+                    <select id="m-folder"></select>
+                </div>
+                <div class="field">
+                    <label>Сложность (1–5)</label>
+                    <input type="number" id="m-load" min="1" max="5" value="3" required>
+                </div>
+            </div>
+            <div class="two-col-equal">
+                <div class="field">
+                    <label>Дата выполнения</label>
+                    <input type="date" id="m-date" required>
+                </div>
+                <div class="field">
+                    <label>Время напоминания в TG</label>
+                    <input type="time" id="m-time">
+                </div>
+            </div>
+            <div class="field">
+                <label>Оценка времени (минут)</label>
+                <input type="number" id="m-minutes" min="10" step="5" value="45" required>
+            </div>
+            <div class="header-actions" style="justify-content: flex-end;">
+                <button type="button" class="btn-ghost" onclick="closeTaskModal()">Отмена</button>
+                <button type="submit" class="btn-primary">Сохранить задачу</button>
+            </div>
+        </form>
+    </div>
+    <script src="/app-state.js"></script>
+    <script src="/app-ui.js"></script>
 </body>
 </html>
