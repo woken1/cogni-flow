@@ -11,10 +11,9 @@
     <div class="app-shell">
         <aside class="sidebar">
             <div class="brand">
-                <div class="brand-dot"></div>
+                <div class="brand-logo">CF</div>
                 <span>CogniFlow</span>
             </div>
-
             <nav class="nav-menu">
                 <button class="nav-item active" data-tab="today" onclick="switchTab('today')">
                     Сегодня и фокус
@@ -106,45 +105,59 @@
 
                 <div id="folders-grid" class="folders-grid"></div>
             </section>
-
-                        <section id="tab-telegram" class="tab-view">
+                                   <section id="tab-telegram" class="tab-view">
                 <header class="view-header">
                     <div>
-                        <h1>Центр уведомлений</h1>
-                        <p class="muted">Доставка напоминаний в мессенджеры или системным звуковым пушем</p>
+                        <h1>Уведомления в мессенджеры</h1>
+                        <p class="muted" id="autosave-status">Все изменения сохраняются автоматически</p>
                     </div>
                 </header>
 
-                <form class="card form-stack" onsubmit="saveNotificationSettings(event)">
-                    <div class="field">
-                        <label>Мессенджер для отправки</label>
-                        <select id="notif-channel">
-                            <option value="TG">Telegram</option>
-                            <option value="VK">ВКонтакте</option>
-                        </select>
+                <div class="two-col-equal" style="align-items: start;">
+                    <div class="card form-stack">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <h2>Telegram</h2>
+                            <label class="checkbox-row">
+                                <input type="checkbox" id="tg-enabled" onchange="autoSaveNotifications()">
+                                <span>Включен</span>
+                            </label>
+                        </div>
+                        <div class="field">
+                            <label>Bot Token</label>
+                            <input type="password" id="tg-token" placeholder="123456:AAH..." oninput="scheduleAutoSave()">
+                        </div>
+                        <div class="field">
+                            <label>Ваш Chat ID</label>
+                            <input type="text" id="tg-chat-id" placeholder="123456789" oninput="scheduleAutoSave()">
+                        </div>
+                        <div class="header-actions" style="align-items:center;">
+                            <button type="button" class="btn-outline" onclick="testChannel('TG')">Проверить отправку</button>
+                            <span class="muted" id="tg-status-msg"></span>
+                        </div>
                     </div>
-                    <div class="field">
-                        <label>Ключ доступа API / Bot Token</label>
-                        <input type="password" id="notif-token" placeholder="Вставьте токен бота">
+
+                    <div class="card form-stack">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <h2>ВКонтакте</h2>
+                            <label class="checkbox-row">
+                                <input type="checkbox" id="vk-enabled" onchange="autoSaveNotifications()">
+                                <span>Включен</span>
+                            </label>
+                        </div>
+                        <div class="field">
+                            <label>Ключ сообщества</label>
+                            <input type="password" id="vk-token" placeholder="vk1.a..." oninput="scheduleAutoSave()">
+                        </div>
+                        <div class="field">
+                            <label>Ваш User ID</label>
+                            <input type="text" id="vk-user-id" placeholder="123456789" oninput="scheduleAutoSave()">
+                        </div>
+                        <div class="header-actions" style="align-items:center;">
+                            <button type="button" class="btn-outline" onclick="testChannel('VK')">Проверить отправку</button>
+                            <span class="muted" id="vk-status-msg"></span>
+                        </div>
                     </div>
-                    <div class="field">
-                        <label>Ваш ID получателя (Chat ID или User ID)</label>
-                        <input type="text" id="notif-recipient" placeholder="Например: 123456789">
-                    </div>
-                    <label class="checkbox-row">
-                        <input type="checkbox" id="notif-sound" checked>
-                        <span>Включить системные Push-уведомления и звук в браузере</span>
-                    </label>
-                    <label class="checkbox-row">
-                        <input type="checkbox" id="notif-enabled">
-                        <span>Включить отправку в выбранный мессенджер</span>
-                    </label>
-                    <div class="header-actions">
-                        <button type="submit" class="btn-primary">Сохранить настройки</button>
-                        <button type="button" class="btn-outline" onclick="sendTestNotification()">Проверить отправку</button>
-                    </div>
-                    <p class="muted" id="notif-status-msg"></p>
-                </form>
+                </div>
             </section>
         </main>
     </div>

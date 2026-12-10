@@ -100,14 +100,12 @@ public class PlannerController {
     }
 
     @PostMapping("/notifications/test")
-    public Map<String, Object> testNotification() {
-        String result = notificationService.sendNotification("CogniFlow: Тестовое уведомление доставлено!");
-        return Map.of("success", result.startsWith("OK"), "message", result);
-    }
-
-    @GetMapping("/notifications/poll")
-    public List<String> pollBrowserNotifications() {
-        return notificationService.consumeBrowserAlerts();
+    public Map<String, Object> testNotification(@RequestParam String channel) {
+        String result = notificationService.testChannel(channel);
+        return Map.of(
+                "success", "OK".equals(result),
+                "message", "OK".equals(result) ? "Сообщение отправлено" : result
+        );
     }
 
     @PostMapping("/demo")

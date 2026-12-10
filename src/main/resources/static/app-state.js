@@ -2,6 +2,7 @@ let allTasks = [];
 let allFolders = [];
 let timerSeconds = 25 * 60;
 let timerInterval = null;
+let autoSaveTimer = null;
 
 const todayStr = new Date().toISOString().slice(0, 10);
 document.getElementById('today-date-label').innerText = new Date().toLocaleDateString('ru-RU', {
@@ -51,70 +52,41 @@ async function refreshAll() {
 async function loadTelegramSettings() {
     const res = await fetch('/api/notifications/settings');
     const data = await res.json();
-    document.getElementById('notif-channel').value = data.channelType || 'TG';
-    document.getElementById('notif-token').value = data.apiToken || '';
-    document.getElementById('notif-recipient').value = data.recipientId || '';
-    document.getElementById('notif-sound').checked = data.browserSoundEnabled;
-    document.getElementById('notif-enabled').checked = data.enabled;
+    document.getElementById('tg-token').value = data.tgToken || '';
+    document.getElementById('tg-chat-id').value = data.tgChatId || '';
+    document.getElementById('tg-enabled').checked = data.tgEnabled;
+    document.getElementById('vk-token').value = data.vkToken || '';
+    document.getElementById('vk-user-id').value = data.vkUserId || '';
+    document.getElementById('vk-enabled').checked = data.vkEnabled;
 }
 
-async function saveNotificationSettings(e) {
-    e.preventDefault();
-    if ("Notification" in window && Notification.permission === "default") {
-        await Notification.requestPermission();
-    }
+function scheduleAutoSave() {
+    document.getElementById('autosave-status').innerText = 'Сохранение...';
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(autoSaveNotifications, 400);
+}
+
+async function autoSaveNotifications() {
     await fetch('/api/notifications/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            channelType: document.getElementById('notif-channel').value,
-            apiToken: document.getElementById('notif-token').value,
-            recipientId: document.getElementById('notif-recipient').value,
-            browserSoundEnabled: document.getElementById('notif-sound').checked,
-            enabled: document.getElementById('notif-enabled').checked
+            tgToken: document.getElementById('tg-token').value,
+            tgChatId: document.getElementById('tg-chat-id').value,
+            tgEnabled: document.getElementById('tg-enabled').checked,
+            vkToken: document.getElementById('vk-token').value,
+            vkUserId: document.getElementById('vk-user-id').value,
+            vkEnabled: document.getElementById('vk-enabled').checked
         })
     });
-    document.getElementById('notif-status-msg').innerText = 'Настройки сохранены.';
+    document.getElementById('autosave-status').innerText = 'Настройки сохранены автоматически';
 }
 
-async function sendTestNotification() {
-    const res = await fetch('/api/notifications/test', { method: 'POST' });
+async function testChannel(channel) {
+    await autoSaveNotifications();
+    const msgEl = document.getElementById(channel === 'TG' ? 'tg-status-msg' : 'vk-status-msg');
+    msgEl.innerText = 'Отправка...';
+    const res = await fetch(`/api/notifications/test?channel=${channel}`, { method: 'POST' });
     const data = await res.json();
-    document.getElementById('notif-status-msg').innerText = data.success
-        ? 'Уведомление успешно отправлено!'
-        : data.message;
-    pollBrowserNotifications();
+    msgEl.innerText = data.message;
 }
-
-function playSoftBeep() {
-    try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.5);
-    } catch (e) {}
-}
-
-async function pollBrowserNotifications() {
-    try {
-        const res = await fetch('/api/notifications/poll');
-        const alerts = await res.json();
-        alerts.forEach(msg => {
-            playSoftBeep();
-            if ("Notification" in window && Notification.permission === "granted") {
-                new Notification("CogniFlow", { body: msg });
-            } else {
-                alert(msg);
-            }
-        });
-    } catch (e) {}
-}
-
-setInterval(pollBrowserNotifications, 5000);

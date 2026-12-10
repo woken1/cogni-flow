@@ -8,8 +8,6 @@ import ru.woken1.cogniflow.model.Task;
 import ru.woken1.cogniflow.repository.BotSettingsRepository;
 import ru.woken1.cogniflow.repository.TaskRepository;
 
-import java.net.InetSocketAddress;
-import java.net.ProxySelector;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -20,7 +18,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -29,17 +26,17 @@ public class NotificationService {
 
     private final BotSettingsRepository settingsRepository;
     private final TaskRepository taskRepository;
-    private final List<String> pendingBrowserAlerts = new CopyOnWriteArrayList<>();
 
     public BotSettings getSettings() {
         return settingsRepository.findById(1L)
                 .orElse(BotSettings.builder()
                         .id(1L)
-                        .channelType("VK")
-                        .apiToken("")
-                        .recipientId("")
-                        .browserSoundEnabled(true)
-                        .enabled(false)
+                        .vkToken("")
+                        .vkUserId("")
+                        .vkEnabled(false)
+                        .tgToken("")
+                        .tgChatId("")
+                        .tgEnabled(false)
                         .build());
     }
 
@@ -48,38 +45,35 @@ public class NotificationService {
         return settingsRepository.save(incoming);
     }
 
-    public List<String> consumeBrowserAlerts() {
-        List<String> alerts = List.copyOf(pendingBrowserAlerts);
-        pendingBrowserAlerts.clear();
-        return alerts;
-    }
-
-    public String sendNotification(String text) {
+    public String testChannel(String channel) {
         BotSettings s = getSettings();
-        if (s.isBrowserSoundEnabled()) {
-            pendingBrowserAlerts.add(text);
-        }
-        if (!s.isEnabled()) {
-            return s.isBrowserSoundEnabled() ? "OK (отправлено в браузер)" : "Уведомления отключены";
-        }
-        if (s.getApiToken() == null || s.getApiToken().isBlank()
-                || s.getRecipientId() == null || s.getRecipientId().isBlank()) {
-            return "Заполните токен и ID получателя";
-        }
-
-        if ("VK".equalsIgnoreCase(s.getChannelType())) {
+        String text = "CogniFlow: Тестовое сообщение успешно отправлено!";
+        if ("VK".equalsIgnoreCase(channel)) {
             return sendToVk(s, text);
         }
         return sendToTelegram(s, text);
     }
 
+    public void sendToAllEnabled(String text) {
+        BotSettings s = getSettings();
+        if (s.isVkEnabled()) {
+            sendToVk(s, text);
+        }
+        if (s.isTgEnabled()) {
+            sendToTelegram(s, text);
+        }
+    }
+
     private String sendToVk(BotSettings s, String text) {
+        if (s.getVkToken() == null || s.getVkToken().isBlank() || s.getVkUserId() == null || s.getVkUserId().isBlank()) {
+            return "Заполните ключ сообщества и User ID";
+        }
         try {
             int randomId = ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
-            String body = "user_id=" + URLEncoder.encode(s.getRecipientId().trim(), StandardCharsets.UTF_8)
+            String body = "user_id=" + URLEncoder.encode(s.getVkUserId().trim(), StandardCharsets.UTF_8)
                     + "&message=" + URLEncoder.encode(text, StandardCharsets.UTF_8)
                     + "&random_id=" + randomId
-                    + "&access_token=" + URLEncoder.encode(s.getApiToken().trim(), StandardCharsets.UTF_8)
+                    + "&access_token=" + URLEncoder.encode(s.getVkToken().trim(), StandardCharsets.UTF_8)
                     + "&v=5.199";
 
             String vkHost = String.join(".", "https://api", "vk", "com");
@@ -103,18 +97,16 @@ public class NotificationService {
     }
 
     private String sendToTelegram(BotSettings s, String text) {
+        if (s.getTgToken() == null || s.getTgToken().isBlank() || s.getTgChatId() == null || s.getTgChatId().isBlank()) {
+            return "Заполните токен бота и Chat ID";
+        }
         try {
-            String tgHost = "https://" + "api.telegram.org";
-            String url = tgHost + "/bot" + s.getApiToken().trim() + "/sendMessage";
+            String tgHost = String.join(".", "https://api", "telegram", "org");
+            String url = tgHost + "/bot" + s.getTgToken().trim() + "/sendMessage";
             String safeText = text.replace("\"", "\\\"").replace("\n", "\\n");
-            String jsonBody = "{\"chat_id\":\"" + s.getRecipientId().trim() + "\",\"text\":\"" + safeText + "\"}";
+            String jsonBody = "{\"chat_id\":\"" + s.getTgChatId().trim() + "\",\"text\":\"" + safeText + "\"}";
 
-            HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5));
-            if (s.getProxyHost() != null && !s.getProxyHost().isBlank()
-                    && s.getProxyPort() != null && s.getProxyPort() > 0) {
-                builder.proxy(ProxySelector.of(new InetSocketAddress(s.getProxyHost().trim(), s.getProxyPort())));
-            }
-
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(5))
@@ -122,7 +114,7 @@ public class NotificationService {
                     .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
                     .build();
 
-            HttpResponse<String> response = builder.build().send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200) {
                 return "OK";
             }
@@ -146,7 +138,7 @@ public class NotificationService {
                         + "Задача: " + task.getTitle() + "\n"
                         + "Время: " + task.getEstimatedMinutes() + " мин (сложность " + task.getCognitiveLoad() + "/5)";
 
-                sendNotification(message);
+                sendToAllEnabled(message);
                 task.setReminderSent(true);
                 taskRepository.save(task);
             }
