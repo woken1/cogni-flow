@@ -2,6 +2,7 @@ let allTasks = [];
 let allFolders = [];
 let timerSeconds = 25 * 60;
 let timerInterval = null;
+
 const todayStr = new Date().toISOString().slice(0, 10);
 document.getElementById('today-date-label').innerText = new Date().toLocaleDateString('ru-RU', {
     weekday: 'long', day: 'numeric', month: 'long'
@@ -48,32 +49,72 @@ async function refreshAll() {
 }
 
 async function loadTelegramSettings() {
-    const res = await fetch('/api/telegram');
+    const res = await fetch('/api/notifications/settings');
     const data = await res.json();
-    document.getElementById('tg-token').value = data.botToken || '';
-    document.getElementById('tg-chat').value = data.chatId || '';
-    document.getElementById('tg-enabled').checked = data.enabled;
+    document.getElementById('notif-channel').value = data.channelType || 'TG';
+    document.getElementById('notif-token').value = data.apiToken || '';
+    document.getElementById('notif-recipient').value = data.recipientId || '';
+    document.getElementById('notif-sound').checked = data.browserSoundEnabled;
+    document.getElementById('notif-enabled').checked = data.enabled;
 }
 
-async function saveTelegram(e) {
+async function saveNotificationSettings(e) {
     e.preventDefault();
-    await fetch('/api/telegram', {
+    if ("Notification" in window && Notification.permission === "default") {
+        await Notification.requestPermission();
+    }
+    await fetch('/api/notifications/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            botToken: document.getElementById('tg-token').value,
-            chatId: document.getElementById('tg-chat').value,
-            enabled: document.getElementById('tg-enabled').checked
+            channelType: document.getElementById('notif-channel').value,
+            apiToken: document.getElementById('notif-token').value,
+            recipientId: document.getElementById('notif-recipient').value,
+            browserSoundEnabled: document.getElementById('notif-sound').checked,
+            enabled: document.getElementById('notif-enabled').checked
         })
     });
-    document.getElementById('tg-status-msg').innerText = 'Настройки сохранены.';
+    document.getElementById('notif-status-msg').innerText = 'Настройки сохранены.';
 }
 
-async function sendTestTelegram() {
-    const res = await fetch('/api/telegram/test', { method: 'POST' });
+async function sendTestNotification() {
+    const res = await fetch('/api/notifications/test', { method: 'POST' });
     const data = await res.json();
-    document.getElementById('tg-status-msg').innerText = data.success
-        ? 'Сообщение отправлено! Проверьте Telegram.'
+    document.getElementById('notif-status-msg').innerText = data.success
+        ? 'Уведомление успешно отправлено!'
         : data.message;
+    pollBrowserNotifications();
 }
 
+function playSoftBeep() {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+    } catch (e) {}
+}
+
+async function pollBrowserNotifications() {
+    try {
+        const res = await fetch('/api/notifications/poll');
+        const alerts = await res.json();
+        alerts.forEach(msg => {
+            playSoftBeep();
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification("CogniFlow", { body: msg });
+            } else {
+                alert(msg);
+            }
+        });
+    } catch (e) {}
+}
+
+setInterval(pollBrowserNotifications, 5000);

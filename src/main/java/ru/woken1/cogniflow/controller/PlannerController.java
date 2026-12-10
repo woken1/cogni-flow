@@ -7,8 +7,8 @@ import ru.woken1.cogniflow.model.SubjectFolder;
 import ru.woken1.cogniflow.model.Task;
 import ru.woken1.cogniflow.repository.SubjectFolderRepository;
 import ru.woken1.cogniflow.repository.TaskRepository;
+import ru.woken1.cogniflow.service.NotificationService;
 import ru.woken1.cogniflow.service.TaskPlannerService;
-import ru.woken1.cogniflow.service.TelegramNotificationService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -22,7 +22,7 @@ public class PlannerController {
     private final TaskRepository taskRepository;
     private final SubjectFolderRepository folderRepository;
     private final TaskPlannerService plannerService;
-    private final TelegramNotificationService telegramService;
+    private final NotificationService notificationService;
 
     @GetMapping("/folders")
     public List<SubjectFolder> getFolders() {
@@ -60,6 +60,19 @@ public class PlannerController {
         return plannerService.toggleComplete(id);
     }
 
+    @PatchMapping("/tasks/{id}/move-today")
+    public Task moveTaskToToday(@PathVariable Long id) {
+        Task task = taskRepository.findById(id).orElseThrow();
+        task.setScheduledDate(LocalDate.now());
+        task.setReminderSent(false);
+        return taskRepository.save(task);
+    }
+
+    @PostMapping("/tasks/{id}/split")
+    public void splitTask(@PathVariable Long id) {
+        plannerService.splitTaskIntoMicroSteps(id);
+    }
+
     @DeleteMapping("/tasks/{id}")
     public void deleteTask(@PathVariable Long id) {
         taskRepository.deleteById(id);
@@ -76,31 +89,29 @@ public class PlannerController {
         return plannerService.getDailyLoadStats(target);
     }
 
-    @GetMapping("/telegram")
-    public BotSettings getTelegramSettings() {
-        return telegramService.getSettings();
+    @GetMapping("/notifications/settings")
+    public BotSettings getNotificationSettings() {
+        return notificationService.getSettings();
     }
 
-    @PostMapping("/telegram")
-    public BotSettings saveTelegramSettings(@RequestBody BotSettings settings) {
-        return telegramService.saveSettings(settings);
+    @PostMapping("/notifications/settings")
+    public BotSettings saveNotificationSettings(@RequestBody BotSettings settings) {
+        return notificationService.saveSettings(settings);
     }
 
-    @PostMapping("/telegram/test")
-    public Map<String, Object> testTelegram() {
-        String result = telegramService.sendMessageWithDetails("CogniFlow: Тестовое уведомление успешно подключено!");
-        return Map.of("success", "OK".equals(result), "message", result);
+    @PostMapping("/notifications/test")
+    public Map<String, Object> testNotification() {
+        String result = notificationService.sendNotification("CogniFlow: Тестовое уведомление доставлено!");
+        return Map.of("success", result.startsWith("OK"), "message", result);
+    }
+
+    @GetMapping("/notifications/poll")
+    public List<String> pollBrowserNotifications() {
+        return notificationService.consumeBrowserAlerts();
     }
 
     @PostMapping("/demo")
     public void loadDemo() {
         plannerService.initDemoWorkspace();
-    }
-        @PatchMapping("/tasks/{id}/move-today")
-    public Task moveTaskToToday(@PathVariable Long id) {
-        Task task = taskRepository.findById(id).orElseThrow();
-        task.setScheduledDate(LocalDate.now());
-        task.setReminderSent(false);
-        return taskRepository.save(task);
     }
 }

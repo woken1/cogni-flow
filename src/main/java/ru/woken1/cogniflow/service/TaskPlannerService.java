@@ -50,6 +50,32 @@ public class TaskPlannerService {
         }
     }
 
+    public void splitTaskIntoMicroSteps(Long taskId) {
+        Task original = taskRepository.findById(taskId).orElseThrow();
+        int total = original.getEstimatedMinutes();
+        if (total <= 30) {
+            return;
+        }
+
+        int steps = Math.min(4, (int) Math.ceil(total / 30.0));
+        int stepMinutes = Math.max(15, total / steps);
+        LocalDate startDate = original.getScheduledDate() != null ? original.getScheduledDate() : LocalDate.now();
+
+        for (int i = 1; i <= steps; i++) {
+            Task subTask = Task.builder()
+                    .title(original.getTitle() + " (Шаг " + i + "/" + steps + ")")
+                    .description("Авто-дробление для защиты от прокрастинации")
+                    .estimatedMinutes(stepMinutes)
+                    .cognitiveLoad(Math.max(1, original.getCognitiveLoad() - 1))
+                    .scheduledDate(startDate.plusDays(i - 1))
+                    .deadline(original.getDeadline())
+                    .folder(original.getFolder())
+                    .build();
+            taskRepository.save(subTask);
+        }
+        taskRepository.delete(original);
+    }
+
     public Map<String, Object> getDailyLoadStats(LocalDate date) {
         List<Task> tasks = taskRepository.findAll().stream()
                 .filter(t -> date.equals(t.getScheduledDate()) && !t.isCompleted())

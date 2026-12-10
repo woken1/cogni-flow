@@ -13,7 +13,11 @@ public class BotSettings {
     @Id
     private Long id;
 
-    private String botToken;
-    private String chatId;
+    private String channelType;
+    private String apiToken;
+    private String recipientId;
+    private String proxyHost;
+    private Integer proxyPort;
+    private boolean browserSoundEnabled;
     private boolean enabled;
 }

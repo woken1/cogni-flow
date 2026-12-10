@@ -11,9 +11,12 @@ function createTaskCard(task, showMoveToday = false) {
     const folderBadge = task.folder
         ? `<span class="folder-pill" style="background:${task.folder.color}">${task.folder.name}</span>`
         : '';
-    const timeInfo = task.reminderTime ? ` · TG в ${task.reminderTime.slice(0, 5)}` : '';
+    const timeInfo = task.reminderTime ? ` · Напомнить в ${task.reminderTime.slice(0, 5)}` : '';
     const moveBtn = showMoveToday && task.scheduledDate !== todayStr
         ? `<button class="btn-outline" onclick="moveToToday(${task.id})">На сегодня</button>`
+        : '';
+    const splitBtn = !task.completed && task.estimatedMinutes >= 60
+        ? `<button class="btn-outline" onclick="splitTask(${task.id})">Разбить</button>`
         : '';
 
     return `
@@ -32,16 +35,12 @@ function createTaskCard(task, showMoveToday = false) {
             </div>
             <div class="header-actions">
                 ${moveBtn}
+                ${splitBtn}
                 <button class="btn-outline" onclick="startTaskTimer('${task.title}', ${task.estimatedMinutes})">Фокус</button>
                 <button class="btn-ghost" onclick="deleteTask(${task.id})">✕</button>
             </div>
         </div>
     `;
-}
-
-async function moveToToday(id) {
-    await fetch(`/api/tasks/${id}/move-today`, { method: 'PATCH' });
-    refreshAll();
 }
 
 function renderTodayTasks() {
@@ -69,7 +68,7 @@ function renderUpcomingTasks() {
     container.innerHTML = Object.entries(grouped).map(([date, tasks]) => `
         <div>
             <div class="date-group-title">${date === todayStr ? 'Сегодня (' + date + ')' : date}</div>
-            <div class="task-list">${tasks.map(t => createTaskCard(t, false)).join('')}</div>
+            <div class="task-list">${tasks.map(t => createTaskCard(t, true)).join('')}</div>
         </div>
     `).join('');
 }
@@ -149,6 +148,16 @@ async function submitNewTask(e) {
 
 async function toggleTask(id) {
     await fetch(`/api/tasks/${id}/toggle`, { method: 'PATCH' });
+    refreshAll();
+}
+
+async function moveToToday(id) {
+    await fetch(`/api/tasks/${id}/move-today`, { method: 'PATCH' });
+    refreshAll();
+}
+
+async function splitTask(id) {
+    await fetch(`/api/tasks/${id}/split`, { method: 'POST' });
     refreshAll();
 }
 

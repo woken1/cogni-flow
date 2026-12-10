@@ -26,7 +26,7 @@
                     Предметы и папки
                 </button>
                 <button class="nav-item" data-tab="telegram" onclick="switchTab('telegram')">
-                    Telegram-бот
+                    Уведомления
                 </button>
             </nav>
 
@@ -107,32 +107,43 @@
                 <div id="folders-grid" class="folders-grid"></div>
             </section>
 
-            <section id="tab-telegram" class="tab-view">
+                        <section id="tab-telegram" class="tab-view">
                 <header class="view-header">
                     <div>
-                        <h1>Уведомления в Telegram</h1>
-                        <p class="muted">Фоновый сервис Spring Boot отправляет напоминания точно в заданное время</p>
+                        <h1>Центр уведомлений</h1>
+                        <p class="muted">Доставка напоминаний в мессенджеры или системным звуковым пушем</p>
                     </div>
                 </header>
 
-                <form class="card form-stack" onsubmit="saveTelegram(event)">
+                <form class="card form-stack" onsubmit="saveNotificationSettings(event)">
                     <div class="field">
-                        <label>Bot Token (от @BotFather)</label>
-                        <input type="password" id="tg-token" placeholder="7123456789:AAH..." required>
+                        <label>Мессенджер для отправки</label>
+                        <select id="notif-channel">
+                            <option value="TG">Telegram</option>
+                            <option value="VK">ВКонтакте</option>
+                        </select>
                     </div>
                     <div class="field">
-                        <label>Ваш Chat ID (от @userinfobot)</label>
-                        <input type="text" id="tg-chat" placeholder="123456789" required>
+                        <label>Ключ доступа API / Bot Token</label>
+                        <input type="password" id="notif-token" placeholder="Вставьте токен бота">
+                    </div>
+                    <div class="field">
+                        <label>Ваш ID получателя (Chat ID или User ID)</label>
+                        <input type="text" id="notif-recipient" placeholder="Например: 123456789">
                     </div>
                     <label class="checkbox-row">
-                        <input type="checkbox" id="tg-enabled">
-                        <span>Включить автоматическую отправку напоминаний</span>
+                        <input type="checkbox" id="notif-sound" checked>
+                        <span>Включить системные Push-уведомления и звук в браузере</span>
+                    </label>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="notif-enabled">
+                        <span>Включить отправку в выбранный мессенджер</span>
                     </label>
                     <div class="header-actions">
                         <button type="submit" class="btn-primary">Сохранить настройки</button>
-                        <button type="button" class="btn-outline" onclick="sendTestTelegram()">Отправить тестовое сообщение</button>
+                        <button type="button" class="btn-outline" onclick="sendTestNotification()">Проверить отправку</button>
                     </div>
-                    <p class="muted" id="tg-status-msg"></p>
+                    <p class="muted" id="notif-status-msg"></p>
                 </form>
             </section>
         </main>
@@ -165,7 +176,7 @@
                     <input type="date" id="m-date" required>
                 </div>
                 <div class="field">
-                    <label>Время напоминания в TG</label>
+                    <label>Время напоминания</label>
                     <input type="time" id="m-time">
                 </div>
             </div>
@@ -179,6 +190,7 @@
             </div>
         </form>
     </div>
+
     <script src="/app-state.js"></script>
     <script src="/app-ui.js"></script>
 </body>
